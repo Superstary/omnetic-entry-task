@@ -195,6 +195,8 @@ final class TaskControllerTest extends ApiTestCase
         yield 'extra zero padding' => ['ZEN000001'];
         yield 'wrong prefix' => ['ABC00001'];
         yield 'zero' => ['ZEN00000'];
+        yield 'number out of the INT range' => ['ZEN2147483648'];
+        yield 'number out of the PHP int range' => ['ZEN99999999999999999999'];
         yield 'not a key' => ['lunch'];
         yield 'other prefix' => ['ZT-00001'];
     }
