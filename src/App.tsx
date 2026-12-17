@@ -1,26 +1,22 @@
-import {Helmet} from 'react-helmet-async';
 import {useTranslation} from 'react-i18next';
-import {Welcome} from './pages/Welcome';
+import {ErrorBoundary} from '@/components/ErrorBoundary/ErrorBoundary';
+import {ErrorFallback} from '@/components/ErrorFallback/ErrorFallback';
+import {Toaster} from '@/components/ui/Sonner';
+import {AppRoutes} from './AppRoutes';
 
-function App() {
-  const {i18n, t} = useTranslation();
+const App = () => {
+  const {t} = useTranslation();
 
   return (
     <>
-      <Helmet
-        titleTemplate={`%s - ${t('app.title')}`}
-        defaultTitle={t('app.title')}
-        htmlAttributes={{lang: i18n.language}}
-      >
-        <meta name="description" content={t('app.description')} />
-      </Helmet>
-
-      {/*
-       * start from here
-       */}
-      <Welcome />
+      <title>{t('app.title')}</title>
+      <meta name="description" content={t('app.description')} />
+      <ErrorBoundary fallback={<ErrorFallback />}>
+        <AppRoutes />
+      </ErrorBoundary>
+      <Toaster />
     </>
   );
-}
+};
 
 export default App;

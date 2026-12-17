@@ -50,3 +50,9 @@ Thumbs.db
 *.generated.stories.tsx
 
 prototype
+
+# backend (PHP, own tooling)
+backend
+
+# generated API client (npm run api:generate)
+src/api/generated

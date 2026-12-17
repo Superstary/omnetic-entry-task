@@ -1,0 +1,669 @@
+openapi: 3.1.0
+info:
+  title: 'Zentask API'
+  description: "REST API for the Zentask todo app.\n\n## Authentication\nThe API uses a session cookie. `POST /api/register` or `POST /api/login` sets it, and the\nbrowser sends it with every next request. Swagger UI runs on the same origin, so \"Try it out\"\nworks after a login: no token to copy.\n\n1. `POST /api/register` (or `POST /api/login` for an existing account).\n2. Call the task endpoints: `GET /api/tasks`, `POST /api/tasks`...\n3. `POST /api/logout` ends the session.\n\n## Security (CSRF)\nRequests that change data (POST, PATCH, DELETE) must come from the app itself, or they get\n403 `CSRF_CHECK_FAILED`:\n- Browsers: nothing to do. The browser sends `Sec-Fetch-Site: same-origin` (or `Origin`), which\n  a page of another site cannot fake. Swagger UI runs on the same origin, so \"Try it out\" works.\n- Other clients (curl, scripts): send a random value of at least 24 characters in the\n  `csrf-token` header, for example `curl -H \"csrf-token: $(openssl rand -hex 16)\" ...`.\n\nThe session cookie is also `HttpOnly` and `SameSite=Lax`.\n\n## Errors\nEvery error is a Problem (RFC 9457), served as `application/problem+json`. `code` identifies the\nerror for clients, `errors` lists the invalid fields with one error per field.\n\n| Status | Code | When |\n|---|---|---|\n| 400 | `BAD_REQUEST` | The body is not valid JSON. |\n| 401 | `UNAUTHENTICATED` | No session, or it expired. |\n| 401 | `INVALID_CREDENTIALS` | Wrong username or password. |\n| 403 | `CSRF_CHECK_FAILED` | A request that changes data comes from another site. |\n| 404 | `TASK_NOT_FOUND` | No task with this key for the logged-in user. |\n| 405 | `METHOD_NOT_ALLOWED` | The endpoint does not support the method. |\n| 409 | `USERNAME_TAKEN` | Registration with a taken username. |\n| 415 | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`. |\n| 422 | `VALIDATION_FAILED` | Invalid fields, listed in `errors`. |\n| 429 | `TOO_MANY_REQUESTS` | Too many logins or registrations. `Retry-After` gives the seconds to wait. |\n"
+  version: 0.1.0
+paths:
+  /api/register:
+    post:
+      tags:
+        - Auth
+      summary: 'Create an account and log in'
+      description: 'Creates the account and starts a session at once: the response sets the session cookie, so the next requests are authenticated. The username is trimmed and has 3 to 180 characters. The password has at least 8 characters, with at least one uppercase letter, one digit and one special character.'
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              register:
+                summary: 'A new account'
+                value:
+                  username: dave
+                  password: Correct-horse-1
+      responses:
+        '201':
+          description: 'Account created. The response sets the session cookie.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '409':
+          description: 'The username is taken (code USERNAME_TAKEN, field error on `username`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Conflict
+                status: 409
+                code: USERNAME_TAKEN
+                detail: 'This username is already taken.'
+                errors:
+                  - { field: username, code: USERNAME_TAKEN, message: 'This username is already taken.' }
+        '422':
+          description: 'Invalid fields (code VALIDATION_FAILED). Each invalid field has one error.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Unprocessable Content'
+                status: 422
+                code: VALIDATION_FAILED
+                detail: 'The request has invalid fields.'
+                errors:
+                  - { field: username, code: TOO_SHORT, message: 'This value is too short. It should have 3 characters or more.' }
+                  - { field: password, code: MISSING_DIGIT, message: 'The password must contain at least one digit.' }
+        '403':
+          description: 'The request comes from another site (code CSRF_CHECK_FAILED). See Security in the API description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Forbidden
+                status: 403
+                code: CSRF_CHECK_FAILED
+                detail: 'The request does not come from this application.'
+        '429':
+          description: 'More than 10 registrations from one IP in an hour (code TOO_MANY_REQUESTS). The Retry-After header gives the seconds to wait.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Too Many Requests'
+                status: 429
+                code: TOO_MANY_REQUESTS
+                detail: 'Too many requests. Try again later.'
+  /api/login:
+    post:
+      tags:
+        - Auth
+      summary: 'Log in with username and password'
+      description: 'Starts a session: the response sets the session cookie, so the next requests are authenticated. A wrong password and an unknown username get the same answer. The username must match exactly: login does not trim it, and `Dave` and `dave` are two users.'
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              login:
+                summary: 'Log in'
+                value:
+                  username: dave
+                  password: Correct-horse-1
+      responses:
+        '200':
+          description: 'Logged in. The response sets the session cookie.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: 'The body is not JSON, or it has no username or password (code BAD_REQUEST).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Bad Request'
+                status: 400
+                code: BAD_REQUEST
+                detail: 'The key "password" must be provided.'
+        '401':
+          description: 'Invalid credentials (code INVALID_CREDENTIALS).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Unauthorized
+                status: 401
+                code: INVALID_CREDENTIALS
+                detail: 'Invalid username or password.'
+        '403':
+          description: 'The request comes from another site (code CSRF_CHECK_FAILED). See Security in the API description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Forbidden
+                status: 403
+                code: CSRF_CHECK_FAILED
+                detail: 'The request does not come from this application.'
+        '429':
+          description: 'More than 5 failed attempts for this username in a minute (code TOO_MANY_REQUESTS). The Retry-After header gives the seconds to wait.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Too Many Requests'
+                status: 429
+                code: TOO_MANY_REQUESTS
+                detail: 'Too many failed login attempts. Try again later.'
+  /api/logout:
+    post:
+      tags:
+        - Auth
+      summary: 'Log out and invalidate the session'
+      description: 'Ends the session of the cookie. The next requests answer 401 until the user logs in again. The request has no body.'
+      operationId: logout
+      responses:
+        '204':
+          description: 'Logged out.'
+        '401':
+          description: 'Not logged in (code UNAUTHENTICATED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Unauthorized
+                status: 401
+                code: UNAUTHENTICATED
+                detail: 'Authentication required.'
+        '403':
+          description: 'The request comes from another site (code CSRF_CHECK_FAILED). See Security in the API description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Forbidden
+                status: 403
+                code: CSRF_CHECK_FAILED
+                detail: 'The request does not come from this application.'
+  /api/me:
+    get:
+      tags:
+        - Auth
+      summary: 'The logged-in user'
+      description: 'Tells whether the session cookie is valid. A client calls it at start-up: 200 means logged in, 401 means it shows the login page.'
+      operationId: me
+      responses:
+        '200':
+          description: 'The logged-in user.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: 'Not logged in (code UNAUTHENTICATED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Unauthorized
+                status: 401
+                code: UNAUTHENTICATED
+                detail: 'Authentication required.'
+  /api/tasks:
+    get:
+      tags:
+        - Tasks
+      summary: 'List my tasks'
+      operationId: listTasks
+      responses:
+        '200':
+          description: 'Tasks of the logged-in user, ordered by key.'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+        '401':
+          description: 'Not logged in (code UNAUTHENTICATED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Unauthorized
+                status: 401
+                code: UNAUTHENTICATED
+                detail: 'Authentication required.'
+    post:
+      tags:
+        - Tasks
+      summary: 'Create a task'
+      description: 'The task gets the next key of the user (ZEN00001, ZEN00002...) and starts as not completed. The title is trimmed and has at most 255 characters. The description is optional and has at most 10,000 characters.'
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+            examples:
+              titleOnly:
+                summary: 'Only a title'
+                value:
+                  title: 'Lunch with Eddie'
+              withDescription:
+                summary: 'Title and description'
+                value:
+                  title: 'Meeting with the contributors'
+                  description: 'Bring the slides.'
+      responses:
+        '201':
+          description: 'The created task.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '422':
+          description: 'Invalid fields (code VALIDATION_FAILED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Unprocessable Content'
+                status: 422
+                code: VALIDATION_FAILED
+                detail: 'The request has invalid fields.'
+                errors:
+                  - { field: title, code: IS_BLANK, message: 'This value should not be blank.' }
+        '403':
+          description: 'The request comes from another site (code CSRF_CHECK_FAILED). See Security in the API description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Forbidden
+                status: 403
+                code: CSRF_CHECK_FAILED
+                detail: 'The request does not come from this application.'
+        '401':
+          description: 'Not logged in (code UNAUTHENTICATED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Unauthorized
+                status: 401
+                code: UNAUTHENTICATED
+                detail: 'Authentication required.'
+  '/api/tasks/{key}':
+    get:
+      tags:
+        - Tasks
+      summary: 'Get a task'
+      operationId: getTask
+      parameters:
+        -
+          name: key
+          in: path
+          description: 'Key of the task.'
+          required: true
+          schema:
+            type: string
+          example: ZEN00001
+      responses:
+        '200':
+          description: 'The task.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          description: 'Task not found, or it belongs to another user (code TASK_NOT_FOUND).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Not Found'
+                status: 404
+                code: TASK_NOT_FOUND
+                detail: 'Task not found.'
+        '401':
+          description: 'Not logged in (code UNAUTHENTICATED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Unauthorized
+                status: 401
+                code: UNAUTHENTICATED
+                detail: 'Authentication required.'
+    delete:
+      tags:
+        - Tasks
+      summary: 'Delete a task'
+      operationId: deleteTask
+      parameters:
+        -
+          name: key
+          in: path
+          description: 'Key of the task.'
+          required: true
+          schema:
+            type: string
+          example: ZEN00001
+      responses:
+        '204':
+          description: 'Deleted. The key is never reused.'
+        '404':
+          description: 'Task not found, or it belongs to another user (code TASK_NOT_FOUND).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Not Found'
+                status: 404
+                code: TASK_NOT_FOUND
+                detail: 'Task not found.'
+        '403':
+          description: 'The request comes from another site (code CSRF_CHECK_FAILED). See Security in the API description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Forbidden
+                status: 403
+                code: CSRF_CHECK_FAILED
+                detail: 'The request does not come from this application.'
+        '401':
+          description: 'Not logged in (code UNAUTHENTICATED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Unauthorized
+                status: 401
+                code: UNAUTHENTICATED
+                detail: 'Authentication required.'
+    patch:
+      tags:
+        - Tasks
+      summary: 'Update a task'
+      description: 'Partial update: only the fields that are sent change.'
+      operationId: updateTask
+      parameters:
+        -
+          name: key
+          in: path
+          description: 'Key of the task.'
+          required: true
+          schema:
+            type: string
+          example: ZEN00001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskRequest'
+            examples:
+              complete:
+                summary: 'Mark as completed'
+                value:
+                  completed: true
+              reopen:
+                summary: 'Mark as incomplete'
+                value:
+                  completed: false
+              edit:
+                summary: 'Change the title and the description'
+                value:
+                  title: 'Dinner with Eddie'
+                  description: 'At 7 pm.'
+              clearDescription:
+                summary: 'Remove the description'
+                value:
+                  description: ''
+      responses:
+        '200':
+          description: 'The updated task.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          description: 'Task not found, or it belongs to another user (code TASK_NOT_FOUND).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Not Found'
+                status: 404
+                code: TASK_NOT_FOUND
+                detail: 'Task not found.'
+        '422':
+          description: 'Invalid fields (code VALIDATION_FAILED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: 'Unprocessable Content'
+                status: 422
+                code: VALIDATION_FAILED
+                detail: 'The request has invalid fields.'
+                errors:
+                  - { field: completed, code: INVALID, message: 'This value should be of type bool|null.' }
+        '403':
+          description: 'The request comes from another site (code CSRF_CHECK_FAILED). See Security in the API description.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Forbidden
+                status: 403
+                code: CSRF_CHECK_FAILED
+                detail: 'The request does not come from this application.'
+        '401':
+          description: 'Not logged in (code UNAUTHENTICATED).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: 'about:blank'
+                title: Unauthorized
+                status: 401
+                code: UNAUTHENTICATED
+                detail: 'Authentication required.'
+components:
+  schemas:
+    Task:
+      required:
+        - key
+        - title
+        - description
+        - completed
+      properties:
+        key:
+          description: 'Human-readable task identifier.'
+          type: string
+          example: ZEN00001
+        title:
+          type: string
+          example: 'Meeting with the contributors'
+        description:
+          description: 'Empty string when the task has no description.'
+          type: string
+          example: ''
+        completed:
+          type: boolean
+          example: false
+      type: object
+    RegisterRequest:
+      required:
+        - username
+        - password
+      properties:
+        username:
+          description: 'Leading and trailing whitespace is removed.'
+          type: string
+          example: dave
+          default: ''
+        password:
+          description: 'At least 8 characters and at most 4096 bytes, with at least one uppercase letter, one digit and one special character (not a letter, a digit or whitespace).'
+          type: string
+          format: password
+          example: Correct-horse-1
+          default: ''
+      type: object
+    CreateTaskRequest:
+      required:
+        - title
+      properties:
+        title:
+          description: 'Leading and trailing whitespace is removed.'
+          type: string
+          example: 'Meeting with the contributors'
+          default: ''
+        description:
+          type: string
+          example: ''
+          default: ''
+          maxLength: 10000
+      type: object
+    UpdateTaskRequest:
+      properties:
+        title:
+          description: 'Leading and trailing whitespace is removed.'
+          type:
+            - string
+            - 'null'
+          example: 'Meeting with the contributors'
+          default: null
+        description:
+          type:
+            - string
+            - 'null'
+          example: 'Bring the slides.'
+          default: null
+          maxLength: 10000
+        completed:
+          type:
+            - boolean
+            - 'null'
+          example: true
+          default: null
+      type: object
+    UserResponse:
+      required:
+        - username
+      properties:
+        username:
+          type: string
+          example: dave
+      type: object
+    FieldError:
+      required:
+        - field
+        - code
+        - message
+      properties:
+        field:
+          description: 'Path of the field in the request body, dotted for nested fields.'
+          type: string
+          example: title
+        code:
+          description: 'Machine-readable error code.'
+          type: string
+          example: IS_BLANK
+        message:
+          description: 'Human-readable message.'
+          type: string
+          example: 'This value should not be blank.'
+      type: object
+    Problem:
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          description: 'Always about:blank: the problem is identified by `code`.'
+          type: string
+          example: 'about:blank'
+        title:
+          description: 'Reason phrase of the HTTP status.'
+          type: string
+          example: 'Unprocessable Content'
+        status:
+          type: integer
+          example: 422
+        code:
+          description: 'Machine-readable error code, stable for clients.'
+          type: string
+          example: VALIDATION_FAILED
+        detail:
+          description: 'Human-readable explanation of this occurrence.'
+          type:
+            - string
+            - 'null'
+          example: 'The request has invalid fields.'
+          default: null
+        errors:
+          description: 'Errors of individual request fields. Present only when a field caused the problem.'
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          default: []
+      type: object
+    LoginRequest:
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: dave
+        password:
+          type: string
+          format: password
+          example: Correct-horse-1
+      type: object
+tags:
+  -
+    name: Auth
+  -
+    name: Tasks
+

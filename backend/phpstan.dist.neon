@@ -1,0 +1,17 @@
+parameters:
+    level: max
+    paths:
+        - bin/
+        - config/
+        - public/
+        - src/
+        - tests/
+    excludePaths:
+        - config/reference.php
+        - tests/object-manager.php
+    symfony:
+        # The container of the dev environment, so PHPStan knows the services and parameters.
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    tmpDir: var/cache/phpstan
+    doctrine:
+        objectManagerLoader: tests/object-manager.php

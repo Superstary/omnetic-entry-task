@@ -1,3 +1,80 @@
+# Zentask
+
+A todo app: Symfony 8.2 REST API (`backend/`) and a React 19 frontend (`src/`).
+The original assignment follows below this section.
+
+## Setup
+
+1. `docker compose up` starts PHP, nginx and PostgreSQL. The API runs on http://localhost:8080.
+   The first start runs `composer install` and the database migrations, so it takes a minute.
+2. `npm install`, then `npm start` runs the frontend on http://localhost:5173. Vite proxies `/api`
+   to the backend, so the app and the API share one origin and the session cookie works without CORS.
+
+## OpenAPI schema
+
+- File: [`backend/openapi.yaml`](./backend/openapi.yaml)
+- Swagger UI, with examples and "Try it out": http://localhost:8080/api/doc
+- JSON: http://localhost:8080/api/doc.json
+
+The schema is generated from the PHP attributes of the controllers and DTOs. After an API change,
+`npm run api:generate` writes `backend/openapi.yaml` and generates the frontend client
+(`src/api/generated/`) from it. A backend test fails when `openapi.yaml` is out of date.
+
+## Tests and checks
+
+```sh
+# frontend
+npm run lint && npm run format:check && npm run typecheck && npm test
+
+# backend: PHP-CS-Fixer, PHPStan (level max), container and YAML lint, PHPUnit
+docker compose exec php composer check
+```
+
+Backend tests run against a separate database (`app_test`) and roll back every test, so they never
+change the data of the app.
+
+## Decisions
+
+- **Session**: a cookie (`HttpOnly`, `SameSite=Lax`) with the session stored in PostgreSQL, so it
+  survives a restart of the PHP container. It expires after 7 days without a request. The cookie
+  is a browser session cookie: there is no "remember me". The frontend asks `GET /api/me` whether
+  the user is logged in, because JavaScript cannot read the cookie.
+- **CSRF**: requests that change data must come from the app itself (`Sec-Fetch-Site` or `Origin`),
+  checked by Symfony's `SameOriginCsrfTokenManager`. Clients other than browsers send a random value
+  of at least 24 characters in the `csrf-token` header, for example
+  `curl -H "csrf-token: $(openssl rand -hex 16)" ...`.
+- **Task keys** (`ZEN00001`): a per-user counter on the user row, read with `SELECT ... FOR UPDATE`,
+  so concurrent requests never get the same number, and a deleted key is never reused. The prefix
+  and the digit count are parameters in `backend/config/services.yaml`.
+- **Rate limits**: 5 failed logins per minute for a username from one IP (Symfony
+  `login_throttling`), and 10 registrations per hour from one IP (`#[RateLimit]`). Both answer 429
+  with `Retry-After`.
+- **Errors**: every API error is a Problem (RFC 9457) with a stable `code`, which the frontend
+  translates. Invalid fields get one error each.
+- **Usernames**: register trims the username, which has 3 to 180 characters. Usernames are case
+  sensitive (`Dave` and `dave` are two users), which keeps the lookup a plain unique index. Login
+  compares the username exactly; the frontend trims it before it sends it.
+- **Passwords**: at least 8 characters and at most 4096 bytes (the limit of the password hasher),
+  with an uppercase letter, a digit and a special character. Stored as a bcrypt hash by Symfony's
+  password hasher.
+
+## Known limitations
+
+- Two tabs that edit the same task at the same time: the last save wins. Optimistic locking (a
+  version per task) would detect it, but the assignment does not ask for it.
+
+## Production
+
+The containers run with `APP_ENV=dev`. Production needs:
+
+- `APP_ENV=prod` and its own `APP_SECRET` (in `backend/.env.local` or the Symfony secrets vault).
+- `SYMFONY_TRUSTED_PROXIES` when the app runs behind a reverse proxy or load balancer. The rate
+  limits count per client IP: without it, every client has the IP of the proxy and shares one limit.
+- A shared `LOCK_DSN` (for example `postgresql+advisory://...`) when more than one PHP server runs.
+  The rate limiters lock their counters, and the default `flock` locks only within one server.
+
+---
+
 > Quick Overview
 > **The repository**
 > A React scaffold built on Vite with TypeScript. There is no backend

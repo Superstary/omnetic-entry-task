@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+parameters:
+    # Task keys: prefix + per-user number padded to this many digits (ZEN00001).
+    app.task_key.prefix: ZEN
+    app.task_key.digits: 5
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'

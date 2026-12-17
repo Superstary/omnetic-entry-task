@@ -22,6 +22,7 @@ Hiring entry task: candidates build a full-stack todo app ("Zentask"). This repo
 - `npm run eslint` - lint (auto-fixes)
 - `npm run prettify` - format with Prettier (writes files)
 - `npm run typecheck` - TypeScript check, no emit
+- `npm run api:generate` - write `backend/openapi.yaml` from the backend code and generate the client in `src/api/generated/` from it (containers must run). A backend test fails when `openapi.yaml` is out of date.
 
 Code must pass eslint, prettier and typecheck:
 `npm run lint && npm run format:check && npm run typecheck && npm test`

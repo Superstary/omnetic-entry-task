@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../schema.json
+framework:
+    secret: '%env(APP_SECRET)%'
+
+    session:
+        isolate_attributes: true
+        # PostgreSQL, so sessions survive a restart of the php container.
+        handler_id: '%env(DATABASE_URL)%'
+        # 7 days. The PHP default (24 minutes) logged users out while they edited a task.
+        gc_maxlifetime: 604800
+        cookie_httponly: true
+        cookie_samesite: lax
+        cookie_secure: auto
+
+when@test:
+    framework:
+        test: true

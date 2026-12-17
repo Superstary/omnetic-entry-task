@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../schema.json
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    providers:
+        app_user_provider:
+            entity:
+                class: App\Entity\User
+                property: username
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        main:
+            lazy: true
+            provider: app_user_provider
+            user_checker_on_refresh: true
+            # Unauthenticated API requests get a JSON 401 instead of a redirect.
+            entry_point: App\Security\JsonAuthenticationEntryPoint
+
+            json_login:
+                check_path: app_login
+                username_path: username
+                password_path: password
+                failure_handler: App\Security\JsonLoginFailureHandler
+
+            # Defaults: 5 attempts per minute for a username from one IP, 25 per minute from one IP.
+            login_throttling: ~
+
+            # Without a target, AuthController::logout() answers 204 instead of a redirect.
+            logout:
+                path: app_logout
+                target: null
+
+    # Only the first matching rule is applied.
+    access_control:
+        - { path: ^/api/(login|register)$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/doc, roles: PUBLIC_ACCESS }
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }

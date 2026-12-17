@@ -47,3 +47,6 @@ Thumbs.db
 .eslintcache
 /.eslintcache
 prototype
+
+# backend (PHP, own tooling)
+backend
