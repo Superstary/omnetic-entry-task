@@ -42,7 +42,7 @@ test('creates the task, reloads the list and goes back to it', async () => {
 
   await fillAndCreate();
 
-  await waitFor(() => expect(currentPath()).toBe(routes.home));
+  await waitFor(() => expect(currentPath()).toBe(routes.tasks));
   expect(queryClient.getQueryData(getListTasksQueryKey())).toEqual([meeting, lunch]);
   expect(sentBody(fetchMock, 'POST /api/tasks')).toEqual({
     title: lunch.title,
@@ -69,6 +69,6 @@ test('Cancel goes back without creating anything', () => {
 
   fireEvent.click(screen.getByRole('button', {name: t('taskForm.cancel')}));
 
-  expect(currentPath()).toBe(routes.home);
+  expect(currentPath()).toBe(routes.tasks);
   expect(wasSent(fetchMock, 'POST /api/tasks')).toBe(false);
 });

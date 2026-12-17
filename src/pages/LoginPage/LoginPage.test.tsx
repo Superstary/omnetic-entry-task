@@ -1,10 +1,9 @@
 import {fireEvent, screen, waitFor} from '@testing-library/react';
 import {Route} from 'react-router';
 import {AuthLayout} from '@/layouts/AuthLayout/AuthLayout';
-import type {ReturnToState} from '@/lib/returnTo';
-import {editTaskPath, routes} from '@/routes';
+import {routes} from '@/routes';
 import {mockApi, problem, sentBody} from '@/test/api';
-import {alice, lunch, unauthenticated} from '@/test/fixtures';
+import {alice, unauthenticated} from '@/test/fixtures';
 import {t, tPart} from '@/test/i18n';
 import {currentPath, renderRoutes} from '@/test/render';
 import LoginPage from './LoginPage';
@@ -18,7 +17,7 @@ const mockLogin = (reply: {status: number; body?: unknown}) =>
     'POST /api/login': reply,
   });
 
-const renderLogin = (state?: ReturnToState) => {
+const renderLogin = () => {
   renderRoutes(
     <>
       <Route element={<AuthLayout />}>
@@ -26,7 +25,7 @@ const renderLogin = (state?: ReturnToState) => {
       </Route>
       <Route path="*" element={null} />
     </>,
-    {pathname: routes.login, state}
+    {pathname: routes.login}
   );
   fireEvent.change(screen.getByLabelText(tPart('auth.username')), {
     target: {value: credentials.username},
@@ -42,17 +41,8 @@ test('posts the credentials and opens the tasks on success', async () => {
 
   renderLogin();
 
-  await waitFor(() => expect(currentPath()).toBe(routes.home));
+  await waitFor(() => expect(currentPath()).toBe(routes.tasks));
   expect(sentBody(fetchMock, 'POST /api/login')).toEqual(credentials);
-});
-
-test('returns to the page the user was sent away from', async () => {
-  mockLogin({status: 200, body: alice});
-  const from = editTaskPath(lunch.key);
-
-  renderLogin({from});
-
-  await waitFor(() => expect(currentPath()).toBe(from));
 });
 
 test('shows wrong credentials as a toast and stays on the login page', async () => {

@@ -1,7 +1,8 @@
 import {generatePath} from 'react-router';
 
 export const routes = {
-  home: '/',
+  root: '/',
+  tasks: '/tasks',
   login: '/login',
   register: '/register',
   newTask: '/tasks/new',

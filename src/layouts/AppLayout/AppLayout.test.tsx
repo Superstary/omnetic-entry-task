@@ -43,14 +43,14 @@ const mockBackend = (loggedIn: boolean) => {
   return {session, fetchMock};
 };
 
-const renderApp = (initialPath: string = routes.home) =>
+const renderApp = (initialPath: string = routes.tasks) =>
   renderRoutes(
     <>
       <Route element={<AuthLayout />}>
         <Route path={routes.login} element={<LoginPage />} />
       </Route>
       <Route element={<AppLayout />}>
-        <Route index element={<TaskTitles />} />
+        <Route path={routes.tasks} element={<TaskTitles />} />
         <Route path={routes.taskDetail} element={<TaskTitles />} />
       </Route>
     </>,
@@ -76,10 +76,10 @@ test('shows the page and the user menu to a logged-in user', async () => {
 
   expect(await screen.findByText(lunch.title)).toBeInTheDocument();
   expect(screen.getByRole('button', {name: new RegExp(alice.username)})).toBeInTheDocument();
-  expect(currentPath()).toBe(routes.home);
+  expect(currentPath()).toBe(routes.tasks);
 });
 
-test('sends a visitor to the login page and back to the page they wanted after login', async () => {
+test('sends a visitor to the login page and to the tasks after login', async () => {
   mockBackend(false);
   const wanted = taskDetailPath(lunch.key);
 
@@ -87,8 +87,7 @@ test('sends a visitor to the login page and back to the page they wanted after l
 
   await waitFor(() => expect(currentPath()).toBe(routes.login));
   logIn();
-  await waitFor(() => expect(currentPath()).toBe(wanted));
-  expect(await screen.findByText(lunch.title)).toBeInTheDocument();
+  await waitFor(() => expect(currentPath()).toBe(routes.tasks));
 });
 
 test('logout ends the session, forgets the data of the user and goes to the login page', async () => {
@@ -119,7 +118,7 @@ test('a failed check of the session offers a retry instead of a login redirect',
   renderApp();
 
   expect(await screen.findByRole('alert')).toHaveTextContent(t('error.load'));
-  expect(currentPath()).toBe(routes.home);
+  expect(currentPath()).toBe(routes.tasks);
 
   meReply = {status: 200, body: alice};
   fireEvent.click(screen.getByRole('button', {name: t('common.retry')}));

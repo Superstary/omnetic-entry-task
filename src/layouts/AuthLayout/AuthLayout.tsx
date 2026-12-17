@@ -1,14 +1,13 @@
-import {Navigate, Outlet, useLocation} from 'react-router';
+import {Navigate, Outlet} from 'react-router';
 import logo from '@/assets/logo-zentask.svg';
 import {useMe} from '@/api/generated/auth/auth';
-import {returnTo} from '@/lib/returnTo';
+import {routes} from '@/routes';
 
 export const AuthLayout = () => {
   const me = useMe();
-  const location = useLocation();
 
   if (me.isSuccess) {
-    return <Navigate to={returnTo(location.state)} replace />;
+    return <Navigate to={routes.tasks} replace />;
   }
 
   return (

@@ -12,11 +12,11 @@ const renderTasks = () =>
   renderRoutes(
     <>
       <Route element={<AppLayout />}>
-        <Route index element={<TasksPage />} />
+        <Route path={routes.tasks} element={<TasksPage />} />
       </Route>
       <Route path="*" element={null} />
     </>,
-    routes.home
+    routes.tasks
   );
 
 const mockTasks = (tasksReply: {status: number; body?: unknown} | (() => {status: number})) =>

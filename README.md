@@ -6,9 +6,21 @@ The original assignment follows below this section.
 ## Setup
 
 1. `docker compose up` starts PHP, nginx and PostgreSQL. The API runs on http://localhost:8080.
-   The first start runs `composer install` and the database migrations, so it takes a minute.
+   The first start runs `composer install` and the database migrations, so it takes a few minutes.
 2. `npm install`, then `npm start` runs the frontend on http://localhost:5173. Vite proxies `/api`
    to the backend, so the app and the API share one origin and the session cookie works without CORS.
+
+Only port 8080 is published. The database is not reachable from the host; open a SQL console with
+`docker compose exec database psql -U app app`.
+
+`backend/vendor/` and `backend/var/` live in Docker volumes, not in the project directory, because
+file access through the bind mount is slow on Docker Desktop. For code completion in an IDE, copy
+the dependencies out with `docker compose cp php:/app/vendor backend/`.
+
+**Windows**: clone the repository into the WSL 2 file system (for example `~/zentask` in Ubuntu) and
+run `docker compose up` from a WSL terminal. A clone on the Windows drive (`C:\...`) works, but
+every request of the API is much slower, because Docker reads the source code through the
+Windows file system.
 
 ## OpenAPI schema
 

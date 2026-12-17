@@ -15,7 +15,7 @@ const NewTaskPage = () => {
   const queryClient = useQueryClient();
   const create = useCreateTask();
 
-  const goBack = () => navigate(routes.home);
+  const goBack = () => navigate(routes.tasks);
   const handleSubmit = async (values: TaskValues) => {
     await create.mutateAsync({data: values});
     // Reloaded before leaving, so the list shows the change at once.

@@ -8,7 +8,7 @@ const NotFoundPage = () => {
   const {t} = useTranslation();
   const navigate = useNavigate();
 
-  const goHome = () => navigate(routes.home);
+  const goHome = () => navigate(routes.tasks);
 
   return (
     <Card>

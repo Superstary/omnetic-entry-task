@@ -93,7 +93,7 @@ test('Delete removes the task, from the list too, and goes back to the list', as
 
   fireEvent.click(await screen.findByRole('button', {name: t('task.delete')}));
 
-  await waitFor(() => expect(currentPath()).toBe(routes.home));
+  await waitFor(() => expect(currentPath()).toBe(routes.tasks));
   expect(wasSent(fetchMock, `DELETE ${taskUrl}`)).toBe(true);
   expect(queryClient.getQueryData(listKey)).toEqual([meeting]);
   expect(await screen.findByText(t('task.deleted', {key: lunch.key}))).toBeInTheDocument();
@@ -114,7 +114,7 @@ test('a task that does not exist shows "not found" with a way back', async () =>
 
   fireEvent.click(await screen.findByRole('button', {name: t('notFound.backToTasks')}));
 
-  expect(currentPath()).toBe(routes.home);
+  expect(currentPath()).toBe(routes.tasks);
 });
 
 test('a slash in the key stays in the path of the task, it never reaches another endpoint', async () => {

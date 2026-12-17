@@ -20,7 +20,7 @@ const TaskDetailPage = () => {
   const queryClient = useQueryClient();
   const task = useTask(key);
 
-  const goBack = () => navigate(routes.home);
+  const goBack = () => navigate(routes.tasks);
   const refreshList = () =>
     queryClient.invalidateQueries({queryKey: getListTasksQueryKey(), refetchType: 'all'});
 

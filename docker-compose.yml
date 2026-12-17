@@ -3,18 +3,24 @@ services:
     build: ./backend
     volumes:
       - ./backend:/app
+      # Dependencies and cache stay in Docker volumes, not in the bind mount: on Docker Desktop for
+      # Windows and macOS, every file read through the bind mount is slow, and PHP reads thousands.
+      - vendor:/app/vendor
+      - var:/app/var
     environment:
       DATABASE_URL: postgresql://app:app@database:5432/app?serverVersion=17&charset=utf8
     depends_on:
       database:
         condition: service_healthy
     healthcheck:
-      # FPM only starts once composer install and migrations have finished.
+      # FPM only starts once composer install and migrations have finished. The first start downloads
+      # all dependencies, which takes minutes on a slow network. Checks during start_period do not
+      # count as failures, and the first passing check makes the container healthy at once.
       test: ['CMD-SHELL', 'pgrep -f "php-fpm: master" > /dev/null']
       interval: 5s
       timeout: 3s
       retries: 5
-      start_period: 180s
+      start_period: 10m
 
   nginx:
     image: nginx:1.27-alpine
@@ -33,9 +39,6 @@ services:
       POSTGRES_DB: app
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
-    ports:
-      # Only for local DB clients (DBeaver, psql). Bound to localhost, so it is not reachable from the network.
-      - '127.0.0.1:5432:5432'
     healthcheck:
       test: ['CMD', 'pg_isready', '-d', 'app', '-U', 'app']
       interval: 5s
@@ -46,3 +49,5 @@ services:
 
 volumes:
   db-data:
+  vendor:
+  var:

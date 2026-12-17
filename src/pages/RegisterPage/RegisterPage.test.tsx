@@ -37,7 +37,7 @@ const register = (reply: {status: number; body?: unknown}) => {
 test('creates the account and logs the user in', async () => {
   const fetchMock = register({status: 201, body: alice});
 
-  await waitFor(() => expect(currentPath()).toBe(routes.home));
+  await waitFor(() => expect(currentPath()).toBe(routes.tasks));
   expect(sentBody(fetchMock, 'POST /api/register')).toEqual(credentials);
 });
 

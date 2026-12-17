@@ -17,7 +17,7 @@ const EditTaskPage = () => {
   const task = useTask(key);
   const update = useUpdateTask();
 
-  const goBack = () => navigate(routes.home);
+  const goBack = () => navigate(routes.tasks);
   const retry = () => task.refetch();
   const handleSubmit = async (values: TaskValues) => {
     await update.mutateAsync({key, data: values});

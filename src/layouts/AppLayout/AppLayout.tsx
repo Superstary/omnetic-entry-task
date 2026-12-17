@@ -1,6 +1,6 @@
 import {useQueryClient} from '@tanstack/react-query';
 import {useTranslation} from 'react-i18next';
-import {Navigate, Outlet, useLocation, useNavigate} from 'react-router';
+import {Navigate, Outlet, useNavigate} from 'react-router';
 import logo from '@/assets/logo-zentask.svg';
 import {errorStatus} from '@/api/errors';
 import {showErrorToast} from '@/api/errorToast';
@@ -8,14 +8,12 @@ import {useLogout, useMe} from '@/api/generated/auth/auth';
 import {ErrorState} from '@/components/ErrorState/ErrorState';
 import {LoadingState} from '@/components/LoadingState/LoadingState';
 import {UserMenu} from '@/components/UserMenu/UserMenu';
-import type {ReturnToState} from '@/lib/returnTo';
 import {routes} from '@/routes';
 import type {AppOutletContext} from './types';
 
 export const AppLayout = () => {
   const {t} = useTranslation();
   const navigate = useNavigate();
-  const location = useLocation();
   const queryClient = useQueryClient();
   const me = useMe();
 
@@ -30,8 +28,7 @@ export const AppLayout = () => {
   });
 
   if (me.isError && errorStatus(me.error) === 401) {
-    const state: ReturnToState = {from: location.pathname + location.search};
-    return <Navigate to={routes.login} state={state} replace />;
+    return <Navigate to={routes.login} replace />;
   }
 
   const handleLogout = () => logout.mutate();

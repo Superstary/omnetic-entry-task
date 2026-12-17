@@ -1,4 +1,4 @@
-import {BrowserRouter, Route, Routes} from 'react-router';
+import {BrowserRouter, Navigate, Route, Routes} from 'react-router';
 import {AppLayout} from '@/layouts/AppLayout/AppLayout';
 import {AuthLayout} from '@/layouts/AuthLayout/AuthLayout';
 import EditTaskPage from '@/pages/EditTaskPage/EditTaskPage';
@@ -13,13 +13,15 @@ import {routes} from '@/routes';
 export const AppRoutes = () => (
   <BrowserRouter>
     <Routes>
+      <Route path={routes.root} element={<Navigate to={routes.tasks} replace />} />
+
       <Route element={<AuthLayout />}>
         <Route path={routes.login} element={<LoginPage />} />
         <Route path={routes.register} element={<RegisterPage />} />
       </Route>
 
       <Route element={<AppLayout />}>
-        <Route index element={<TasksPage />} />
+        <Route path={routes.tasks} element={<TasksPage />} />
         <Route path={routes.newTask} element={<NewTaskPage />} />
         <Route path={routes.taskDetail} element={<TaskDetailPage />} />
         <Route path={routes.editTask} element={<EditTaskPage />} />

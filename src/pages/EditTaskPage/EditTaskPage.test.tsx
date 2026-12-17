@@ -47,7 +47,7 @@ test('saves the changes, reloads the list and goes back to it', async () => {
   await waitFor(() => expect(save).toBeEnabled());
   fireEvent.click(save);
 
-  await waitFor(() => expect(currentPath()).toBe(routes.home));
+  await waitFor(() => expect(currentPath()).toBe(routes.tasks));
   expect(sentBody(fetchMock, `PATCH ${taskUrl}`)).toEqual(changed);
   expect(queryClient.getQueryData(getListTasksQueryKey())).toEqual([
     {...lunch, ...changed},
